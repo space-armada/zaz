@@ -25,7 +25,7 @@ if [ "${SIZE}" -lt 1000000 ]; then
 fi
 
 PROJECT_ID="$(gcloud config get-value project)"
-DEST="gs://${PROJECT_ID}_cloudbuild/zaz-cache/macos-sdk.tar.xz"
+DEST="gs://${PROJECT_ID}-build-cache/zaz/macos-sdk.tar.xz"
 echo "Uploading to ${DEST}"
 gsutil cp "${ARCHIVE}" "${DEST}"
 

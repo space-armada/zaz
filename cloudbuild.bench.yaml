@@ -78,7 +78,7 @@ steps:
         fi
 
 substitutions:
-  _CACHE_BUCKET: 'gs://${PROJECT_ID}_cloudbuild/zaz-cache'
+  _CACHE_BUCKET: 'gs://${PROJECT_ID}-build-cache/zaz'
   _BENCH_BUCKET: 'gs://${PROJECT_ID}_cloudbuild/zaz-bench'
 
 timeout: 2700s
