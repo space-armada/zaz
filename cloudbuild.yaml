@@ -21,10 +21,11 @@
 # flags, through this file and the Makefile. Tag builds skip them, since they
 # use another profile.
 #
-# Caching lives in the default cloudbuild staging bucket, which already exists
-# for every project, so no extra setup is needed. Only /workspace is shared
-# between steps, so CARGO_HOME, RUSTUP_HOME, and the rumdl cache are pinned
-# under /workspace to make them cacheable.
+# Caching lives in a bucket of its own, under zaz/. The account that runs PR
+# builds can read that bucket and write nothing. It has no access to the default
+# cloudbuild staging bucket, which also holds uploaded source. Only /workspace is
+# shared between steps, so CARGO_HOME, RUSTUP_HOME, and the rumdl cache are
+# pinned under /workspace to make them cacheable.
 #
 # A new key leaves the old object behind, so a lifecycle rule on the bucket
 # deletes each one 30 days after its upload. The rule is set by hand, and its
@@ -33,9 +34,9 @@
 # to `gsutil lifecycle set`, which replaces every rule the bucket has:
 #
 #   {"rule": [{"action": {"type": "Delete"}, "condition": {"age": 30,
-#     "matchesPrefix": ["zaz-cache/cache-", "zaz-cache/target-"]}}]}
+#     "matchesPrefix": ["zaz/cache-", "zaz/target-"]}}]}
 #
-# Never widen the prefixes to all of zaz-cache/. The macOS SDK lives there, and
+# Never widen the prefixes to all of zaz/. The macOS SDK lives there, and
 # no build can recreate it.
 #
 # User:
@@ -190,7 +191,7 @@ steps:
       - '-c'
       - |
         set -e
-        if [[ "$BRANCH_NAME" != "main" ]]; then
+        if [[ "$BRANCH_NAME" != "main" || -n "$_PR_NUMBER" ]]; then
           echo "Not on main; nothing to save, so nothing to trim"
           exit 0
         fi
@@ -206,8 +207,9 @@ steps:
         set -e
         # Only the main branch writes the shared cache; PR and tag builds read
         # it but never pay the save cost. $BRANCH_NAME is the pushed branch on
-        # main, the head branch on PRs, and empty on tag builds.
-        if [[ "$BRANCH_NAME" != "main" ]]; then
+        # main, the head branch on PRs, and empty on tag builds. A fork can name its
+        # branch main, so _PR_NUMBER must be empty too. Never give it a default.
+        if [[ "$BRANCH_NAME" != "main" || -n "$_PR_NUMBER" ]]; then
           echo "Not on main (BRANCH_NAME='$BRANCH_NAME'); skipping cache save"
           exit 0
         fi
@@ -255,8 +257,8 @@ steps:
         bin/publish-release.sh "$TAG_NAME" "$COMMIT_SHA" /workspace/dist/*
 
 substitutions:
-  _CACHE_BUCKET: 'gs://${PROJECT_ID}_cloudbuild/zaz-cache'
-  _MACOS_SDK_OBJECT: 'gs://${PROJECT_ID}_cloudbuild/zaz-cache/macos-sdk.tar.xz'
+  _CACHE_BUCKET: 'gs://${PROJECT_ID}-build-cache/zaz'
+  _MACOS_SDK_OBJECT: 'gs://${PROJECT_ID}-build-cache/zaz/macos-sdk.tar.xz'
 
 timeout: 2700s
 
