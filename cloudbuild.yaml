@@ -21,23 +21,21 @@
 # flags, through this file and the Makefile. Tag builds skip them, since they
 # use another profile.
 #
-# Caching lives in a bucket of its own, under zaz/. The account that runs PR
+# Caching lives in a bucket of its own, under cache/OWNER/REPO/, which follows
+# from the repo that the trigger belongs to. The account that runs PR
 # builds can read that bucket and write nothing. It has no access to the default
 # cloudbuild staging bucket, which also holds uploaded source. Only /workspace is
 # shared between steps, so CARGO_HOME, RUSTUP_HOME, and the rumdl cache are
 # pinned under /workspace to make them cacheable.
 #
 # A new key leaves the old object behind, so a lifecycle rule on the bucket
-# deletes each one 30 days after its upload. The rule is set by hand, and its
-# age ignores use. An object still in use goes too, and the next build on main
-# saves it again. To set the rule on another project's bucket, pass this file
-# to `gsutil lifecycle set`, which replaces every rule the bucket has:
+# deletes everything under cache/ 30 days after its upload. The age ignores use.
+# An object still in use goes too, and the next build on main saves it again.
 #
-#   {"rule": [{"action": {"type": "Delete"}, "condition": {"age": 30,
-#     "matchesPrefix": ["zaz/cache-", "zaz/target-"]}}]}
+# The bucket is shared with other repos, and so is the rule. Setting a bucket's
+# rules replaces all of them, so read the current ones first.
 #
-# Never widen the prefixes to all of zaz/. The macOS SDK lives there, and
-# no build can recreate it.
+# The macOS SDK stays outside cache/, since no build can recreate it.
 #
 # User:
 #
@@ -257,7 +255,7 @@ steps:
         bin/publish-release.sh "$TAG_NAME" "$COMMIT_SHA" /workspace/dist/*
 
 substitutions:
-  _CACHE_BUCKET: 'gs://${PROJECT_ID}-build-cache/zaz'
+  _CACHE_BUCKET: 'gs://${PROJECT_ID}-build-cache/cache/${REPO_FULL_NAME}'
   _MACOS_SDK_OBJECT: 'gs://${PROJECT_ID}-build-cache/zaz/macos-sdk.tar.xz'
 
 timeout: 2700s
